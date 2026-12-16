@@ -1,0 +1,1694 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#150f1e">
+<title>毛孩子寻宝记 · 两周年特别版</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;margin:0;}
+  body{
+    background:radial-gradient(circle at 50% 0%,#2a1f3a 0%,#150f1e 60%,#0d0a13 100%);
+    color:#f6ead9;
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    overflow:hidden;user-select:none;-webkit-user-select:none;
+    touch-action:manipulation;
+  }
+  #app{display:flex;flex-direction:column;height:100dvh;height:100vh;padding:6px 8px 8px;gap:6px;}
+
+  /* ---------- 顶栏 ---------- */
+  #topbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:0 0 auto;}
+  #lvName{font-size:13px;font-weight:800;letter-spacing:1px;color:#ffd88a;
+    padding:4px 8px;border:2px solid #4a3757;background:#221831;white-space:nowrap;}
+  #chips{display:flex;gap:5px;}
+  .chip{display:flex;align-items:center;gap:4px;padding:3px 6px;border:2px solid #3d2d4d;
+    background:#1c1428;font-size:11px;color:#b9a8c6;cursor:pointer;transition:.15s;white-space:nowrap;}
+  .chip .dot{width:9px;height:9px;border:1px solid #0d0a13;flex:0 0 auto;}
+  .chip.on{border-color:#ffd88a;background:#3a2a20;color:#fff3d8;box-shadow:0 0 0 1px #ffd88a inset;}
+  #clueInfo{font-size:12px;color:#a9d8c5;margin-left:auto;white-space:nowrap;}
+  #restartBtn{font-family:inherit;font-size:11px;color:#dfd0e8;background:#241a33;
+    border:2px solid #4a3757;padding:4px 8px;cursor:pointer;}
+  #restartBtn:active{transform:translateY(1px);}
+
+  /* ---------- 舞台 ---------- */
+  #stage{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;}
+  @media (orientation:portrait){
+    #app{justify-content:center;}
+    #stage{flex:0 0 auto;}
+  }
+  canvas{
+    image-rendering:pixelated;image-rendering:crisp-edges;
+    display:block;
+    border:3px solid #3a2b4b;
+    box-shadow:0 0 0 3px #150f1e, 0 10px 30px rgba(0,0,0,.6);
+    background:#0d0a13;
+    touch-action:none;
+  }
+
+  /* ---------- 提示条 ---------- */
+  #toast{
+    position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);transform:translate(-50%,20px);
+    max-width:min(560px,92vw);
+    background:#211730;border:2px solid #6b4f86;color:#f6ead9;
+    padding:9px 13px;font-size:13px;line-height:1.55;text-align:center;
+    opacity:0;pointer-events:none;transition:.22s;z-index:60;
+    box-shadow:0 6px 0 rgba(0,0,0,.35);
+  }
+  #toast.show{opacity:1;transform:translate(-50%,0);}
+  body.touch #toast{bottom:calc(env(safe-area-inset-bottom,0px) + 172px);}
+  #finale.on ~ #toast{display:none;}
+  #toast b{color:#ffd88a;}
+  #toast.clue{border-color:#ffb3cf;background:#2d1a2b;font-size:13.5px;box-shadow:0 0 0 2px #ffb3cf inset,0 6px 0 rgba(0,0,0,.35);}
+
+  /* ---------- 触屏控制 ---------- */
+  #pad{display:none;flex:0 0 auto;justify-content:space-between;align-items:flex-end;
+    padding:4px 6px calc(4px + env(safe-area-inset-bottom,0px));gap:10px;}
+  #dpad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,44px);gap:4px;}
+  #dpad button{font-family:inherit;font-size:16px;color:#f2e3ff;background:#2a1e3b;border:2px solid #533d6b;
+    border-radius:0;cursor:pointer;padding:0;}
+  #dpad button:active{background:#46305e;}
+  #dpad .up{grid-area:1/2;} #dpad .left{grid-area:2/1;} #dpad .down{grid-area:2/2;} #dpad .right{grid-area:2/3;}
+  #acts{display:flex;gap:8px;}
+  #acts button{font-family:inherit;font-size:13px;line-height:1.3;color:#231828;font-weight:800;
+    background:#ffd88a;border:2px solid #8d6a2c;box-shadow:0 3px 0 #8d6a2c;padding:9px 12px;min-width:74px;cursor:pointer;}
+  #acts button.sw{background:#bfe0ff;border-color:#43617f;box-shadow:0 3px 0 #43617f;}
+  #acts button span{font-size:10px;font-weight:600;opacity:.75;}
+  #acts button:active{transform:translateY(2px);box-shadow:0 1px 0 #8d6a2c;}
+
+  /* ---------- 弹窗 ---------- */
+  #modal{position:fixed;inset:0;background:rgba(9,6,14,.82);display:flex;align-items:center;justify-content:center;
+    padding:16px;z-index:100;backdrop-filter:blur(3px);}
+  #modal.hidden{display:none;}
+  .card{
+    width:min(520px,94vw);max-height:88dvh;overflow:auto;
+    background:linear-gradient(180deg,#291d38 0%,#1d1428 100%);
+    border:3px solid #6b4f86;box-shadow:0 0 0 3px #150f1e,0 12px 0 rgba(0,0,0,.35);
+    padding:18px 18px 16px;position:relative;
+  }
+  .badge{display:inline-block;font-size:11px;font-weight:800;letter-spacing:2px;color:#231828;background:#ffd88a;
+    padding:2px 8px;margin-bottom:10px;}
+  .card h2{margin:0 0 10px;font-size:19px;line-height:1.4;color:#ffe9b8;letter-spacing:1px;}
+  .card p{margin:0 0 10px;font-size:13.5px;line-height:1.75;color:#dccfe8;}
+  .card b{color:#ffd88a;}
+  .tips{list-style:none;padding:0;margin:10px 0 4px;font-size:13px;line-height:1.9;color:#c9b8d8;}
+  .tips li{padding-left:16px;position:relative;}
+  .tips li:before{content:"▸";position:absolute;left:0;color:#ff9dc2;}
+  .intro-cast{display:flex;justify-content:center;margin:4px 0 0;}
+  .intro-cast canvas{width:100%;max-width:520px;height:auto;border:0;box-shadow:none;background:transparent;}
+  .roles{display:flex;gap:6px;margin:0 0 6px;}
+  .roles div{flex:1 1 0;min-width:0;text-align:center;border:2px solid #3d2d4d;background:#1a1226;padding:6px 4px;}
+  .roles b{display:block;font-size:12.5px;color:#ffe9b8;}
+  .roles span{display:block;font-size:10.5px;color:#a996bd;line-height:1.45;}
+  .roster{display:flex;gap:8px;margin:12px 0 4px;flex-wrap:wrap;}
+  .roster div{flex:1 1 110px;border:2px solid #3d2d4d;background:#1a1226;padding:7px 8px;}
+  .roster i{display:block;width:10px;height:10px;margin:0 0 6px;border:1px solid #0d0a13;}
+  .roster strong{display:block;font-size:13px;color:#ffe9b8;}
+  .roster em{font-style:normal;font-size:11.5px;color:#a996bd;line-height:1.5;}
+  .actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;}
+  .actions button{font-family:inherit;font-weight:800;font-size:14px;letter-spacing:1px;cursor:pointer;
+    padding:11px 18px;flex:1 1 auto;border:2px solid #8d6a2c;background:#ffd88a;color:#231828;box-shadow:0 4px 0 #8d6a2c;}
+  .actions button.ghost{background:#241a33;color:#e3d3f0;border-color:#553f6c;box-shadow:0 4px 0 #3a2b4b;}
+  .actions button:active{transform:translateY(2px);box-shadow:0 2px 0 #8d6a2c;}
+  .actions button.ghost:active{box-shadow:0 2px 0 #3a2b4b;}
+
+
+  /* ---------- 通关庆祝 ---------- */
+  #finale{position:fixed;inset:0;z-index:110;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 36%,#5a3357 0%,#2a1733 48%,#100a18 100%);
+    opacity:0;transition:opacity .45s;overflow:hidden;}
+  #finale.hidden{display:none;}
+  #finale.on{opacity:1;}
+  #finale:before{content:"";position:absolute;left:50%;top:44%;width:min(560px,110vw);height:min(560px,110vw);
+    transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;
+    background:radial-gradient(circle,rgba(255,203,89,.20) 0%,rgba(255,203,89,.06) 45%,transparent 70%);}
+  #fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;background:transparent;border:0;box-shadow:none;}
+  .fin-inner{position:relative;z-index:2;text-align:center;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));}
+  .fin-title{font-size:clamp(24px,7.6vw,48px);font-weight:900;letter-spacing:6px;color:#ffe28a;
+    text-shadow:0 4px 0 #a2701c,0 8px 0 rgba(0,0,0,.4),0 0 26px rgba(255,203,89,.55);
+    transform:scale(.5) rotate(-7deg);opacity:0;}
+  #finale.in .fin-title{animation:finPop .7s cubic-bezier(.2,1.5,.4,1) .05s forwards;}
+  @keyframes finPop{60%{transform:scale(1.09) rotate(2deg);opacity:1}100%{transform:scale(1) rotate(0);opacity:1}}
+  .fin-sub{margin-top:10px;font-size:12.5px;letter-spacing:2px;color:#e6c9f0;opacity:0;}
+  #finale.in .fin-sub{animation:finFade .5s ease .95s forwards;}
+  @keyframes finFade{to{opacity:1}}
+
+  .prizes{margin-top:16px;opacity:0;transform:translateY(12px);}
+  #finale.in .prizes{animation:finRise .55s ease 1.15s forwards;}
+  @keyframes finRise{to{opacity:1;transform:translateY(0)}}
+  .prizes .pt{font-size:12px;letter-spacing:4px;color:#ffd8a8;margin-bottom:8px;}
+  .chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;}
+  .chip2{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border:2px solid #ffd88a;
+    background:#2a1730;font-size:13.5px;color:#ffe9b8;letter-spacing:1px;white-space:nowrap;
+    box-shadow:0 3px 0 rgba(0,0,0,.3);}
+  .chip2 .ico{position:relative;width:18px;height:14px;flex:0 0 auto;display:inline-block;}
+  .chip2 .ico.cash{background:#59a273;border:2px solid #2c6446;}
+  .chip2 .ico.cash:before{content:"";position:absolute;left:2px;right:2px;top:4px;height:4px;background:#d8efc4;}
+  .chip2 .ico.medal{background:#f0c14b;border:2px solid #8a6a1c;}
+  .chip2 .ico.medal:before{content:"★";position:absolute;left:0;right:0;top:-3px;text-align:center;
+    font-size:11px;line-height:14px;color:#7a5a10;}
+
+  .cast-box{position:relative;margin:6px auto 0;width:min(540px,92vw);opacity:0;}
+  #finale.in .cast-box{animation:finFade .6s ease 1.4s forwards;}
+  #cast{display:block;width:100%;height:auto;background:transparent;border:0;box-shadow:none;}
+  .speech{position:absolute;left:50%;top:-4px;transform:translate(-50%,12px) scale(.92);opacity:0;
+    background:#fff6e2;color:#33210f;border:3px solid #3a2b4b;padding:6px 13px;font-size:14px;
+    font-weight:800;letter-spacing:2px;white-space:nowrap;z-index:3;box-shadow:0 4px 0 rgba(0,0,0,.3);}
+  .speech:after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-6px;width:10px;height:10px;
+    background:#fff6e2;border-right:3px solid #3a2b4b;border-bottom:3px solid #3a2b4b;
+    transform:rotate(45deg);}
+  #finale.in .speech{animation:speechPop .45s cubic-bezier(.2,1.6,.4,1) 2.75s forwards;}
+  @keyframes speechPop{to{opacity:1;transform:translate(-50%,0) scale(1)}}
+
+  #claimBtn{margin-top:26px;font-family:inherit;font-weight:900;font-size:15px;letter-spacing:4px;
+    padding:11px 30px;border:3px solid #8d6a2c;background:#ffd88a;color:#3a2410;box-shadow:0 5px 0 #8d6a2c;
+    cursor:pointer;opacity:0;}
+  #finale.in #claimBtn{animation:finFade .5s ease 3.3s forwards;}
+  #claimBtn:active{transform:translateY(3px);box-shadow:0 2px 0 #8d6a2c;}
+
+  /* ---------- 密码键盘 ---------- */
+  #codeShow{display:flex;gap:6px;justify-content:center;margin:6px 0 14px;}
+  #codeShow span{width:24px;height:34px;line-height:34px;text-align:center;background:#12101c;border:2px solid #4a3757;
+    font-size:18px;font-weight:800;color:#ffd88a;font-family:ui-monospace,monospace;}
+  #codeShow span.filled{border-color:#ffd88a;color:#fff3d8;}
+  #codeShow.bad{animation:shake .35s;}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  #keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+  #keys button{font-family:ui-monospace,monospace;font-size:19px;font-weight:700;padding:12px 0;cursor:pointer;
+    color:#f4e7d3;background:#2a1e3b;border:2px solid #553f6c;box-shadow:0 3px 0 #1b1329;}
+  #keys button:active{transform:translateY(2px);box-shadow:none;}
+  #keys button.wide{font-size:13px;font-family:inherit;background:#3b2a2e;border-color:#7a5560;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <div id="lvName">第 1 关</div>
+    <div id="chips"></div>
+    <div id="clueInfo">线索 0/0</div>
+    <button id="restartBtn">重来</button>
+  </div>
+
+  <div id="stage">
+    <canvas id="game" width="400" height="300"></canvas>
+  </div>
+
+  <div id="pad">
+    <div id="dpad">
+      <button class="up" data-dir="0,-1">▲</button>
+      <button class="left" data-dir="-1,0">◀</button>
+      <button class="down" data-dir="0,1">▼</button>
+      <button class="right" data-dir="1,0">▶</button>
+    </div>
+    <div id="acts">
+      <button class="sw" id="switchBtn">换人<br><span id="switchName">小优</span></button>
+      <button id="actBtn">互动</button>
+    </div>
+  </div>
+</div>
+
+
+<div id="finale" class="hidden">
+  <canvas id="fx"></canvas>
+  <div class="fin-inner">
+    <div class="fin-title">恭喜通关！</div>
+    <div class="fin-sub">两周年 · 小金 · 小优 · 屎哥 三关全清</div>
+    <div class="prizes">
+      <div class="pt">奖品是</div>
+      <div class="chips">
+        <div class="chip2"><i class="ico cash"></i><span>现金</span></div>
+        <div class="chip2"><i class="ico medal"></i><span>两周年成就 · 勋章</span></div>
+      </div>
+    </div>
+    <div class="cast-box">
+      <div class="speech">快拿给妈妈！</div>
+      <canvas id="cast"></canvas>
+    </div>
+    <button id="claimBtn">收下</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="modal" class="hidden">
+  <div class="card">
+    <div class="badge" id="mBadge"></div>
+    <h2 id="mTitle"></h2>
+    <div id="mBody"></div>
+    <div class="actions" id="mActions"></div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   小金 · 小优 · 屎哥 —— 密码大冒险
+   纯原生 JS 像素小游戏，单文件可直接打开
+   ========================================================= */
+
+const COLS = 20, ROWS = 15, TILE = 20;
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+/* ---------------- 角色 ---------------- */
+const CHARS = [
+  { id:'jin', name:'小金', tag:'蓝金渐层', skill:'大力 · 推木箱',
+    fur:'#9aa7b6', dark:'#76828f', light:'#e4eaf0', pink:'#d8a8a4', eye:'#58c19b', nose:'#d99b9b',
+    kind:'cat', mask:'bluegold', ui:'#9aa7b6', earFill:'#8b97a5' },
+  { id:'you', name:'小优', tag:'布偶猫', skill:'轻盈 · 踩裂缝',
+    fur:'#f8f4ec', dark:'#a2918e', light:'#ffffff', pink:'#e2b4b2', eye:'#5aa9e0', nose:'#e2a5a5',
+    kind:'cat', mask:'ragdoll', ui:'#f0e9dd', earFill:'#c2ada9' },
+  { id:'shi', name:'屎哥', tag:'兔子', skill:'钻洞 · 通风管',
+    fur:'#ad9f95', dark:'#877b73', light:'#f7f3ed', pink:'#e0a9a9', eye:'#2b2626', nose:'#dc8b8b',
+    kind:'rabbit', mask:'rabbit', ui:'#b6aba2', earFill:'#b6aba2' }
+];
+
+/* ---------------- 关卡 ---------------- */
+const LEVELS = [
+{
+  badge:'第 1 关',
+  name:'老木屋的密码门',
+  pal:{ style:'wood', f1:'#e6d3b3', f2:'#dcc7a4', dot:'#c9b189', wall:'#5d4b63', wallTop:'#826d8c', wallLine:'#4a3a4f', accent:'#d4a13f' },
+  map:[
+    '####################',
+    '#..C...#...GG.#....#',
+    '#.X....#...GG.#..C.#',
+    '#......#.C.GG.#....#',
+    '#......#...GG.#....#',
+    '#.B.P..L...GG.V....#',
+    '#......#...GG.#....#',
+    '#......#...GG.#...D#',
+    '#......#...GG.#....#',
+    '#......#...GG.#....#',
+    '#......#...GG.#....#',
+    '#......#...GG.#....#',
+    '#......#...GG.#....#',
+    '#......#...GG.#....#',
+    '####################'
+  ],
+  clues:[
+    {x:3, y:1,  text:'线索① 木门上刻着：密码<b>一共 8 位</b>，前 4 位是 <b>2024</b>。'},
+    {x:9, y:3,  text:'线索② 中间两位是 <b>12</b> —— 一年里最冷、也最有节日气氛的月份。'},
+    {x:17,y:2,  text:'线索③ 最后两位是 <b>19</b> ——"三个小家伙第一次挤在同一张垫子上的那天"。'}
+  ],
+  enemies:[],
+  intro:{
+    body:'森林深处有一间没人住的老木屋。三个人推开门，屋里只剩一扇<b>上锁的木门</b>，门板上嵌着一个八位密码锁。',
+    tips:[
+      'WASD / 方向键 移动，空格 互动（手机用屏幕方向键）',
+      '按 Q 或点上方头像 切换角色',
+      '小金能推木箱 · 小优能踩过裂缝 · 屎哥能钻通风管',
+      '找到地上的 3 条线索，凑出八位密码'
+    ]
+  },
+  outro:{
+    body:'"咔哒"——木门缓缓打开，门后是一个装满了旧玩具的小阁楼，还有一封写着三个人名字的信。',
+    tips:['下一关：月光庭院。那里有飘来飘去的幽灵，走神就会被摸到。']
+  }
+},
+{
+  badge:'第 2 关',
+  name:'月光庭院',
+  pal:{ style:'stone', f1:'#2f3b55', f2:'#2a3550', dot:'#3b4967', wall:'#3f5271', wallTop:'#5f769c', wallLine:'#33445e', accent:'#8fd4ea' },
+  map:[
+    '####################',
+    '####################',
+    '#....C..GG.........#',
+    '#.......GG.........#',
+    '#.X.....GG.........#',
+    '#################VV#',
+    '#....C.............#',
+    '#..................#',
+    '#..................#',
+    '#..#################',
+    '#..#################',
+    '#..................#',
+    '#...S............LT#',
+    '#...........C......#',
+    '####################'
+  ],
+  clues:[
+    {x:5, y:2,  text:'线索① 幽灵<b>只沿着一条线来回飘</b>，等它走远再过去，别硬闯。'},
+    {x:5, y:6,  text:'线索② 地上的<b>裂缝</b>很深，只有轻得像一片羽毛的<b>小优</b>踩得过去。'},
+    {x:12,y:13, text:'线索③ 墙上的<b>圆形机关</b>被踩一下就会一直亮着，栅栏会打开。'}
+  ],
+  enemies:[
+    {y:3.5, x1:3, x2:7, speed:1.35},
+    {y:7,   x1:2, x2:16, speed:1.75},
+    {y:12,  x1:6, x2:15, speed:1.55}
+  ],
+  intro:{
+    body:'第二关是一片月光下的旧庭院，走廊里飘着几只半透明的<b>幽灵</b>。它们不咬人，但会把抓住的家伙送回起点。',
+    tips:[
+      '被幽灵摸到 → 回到起点，已收集的线索会保留',
+      '长长的裂缝要用<b>小优</b>；墙上的通风口要用<b>屎哥</b>',
+      '踩下<b>圆形机关</b>，出口的栅栏就会打开',
+      '终点是那只月光宝箱'
+    ]
+  },
+  outro:{
+    body:'宝箱里没有金币，只有一把小钥匙和一张纸条："钟楼最上层，有人在等你们。"',
+    tips:['下一关：心之钟楼。这次要两块石板<b>同时</b>被压住，门才会开。']
+  }
+},
+{
+  badge:'第 3 关',
+  name:'心之钟楼',
+  pal:{ style:'tile', f1:'#3b2c48', f2:'#352741', dot:'#473452', wall:'#584069', wallTop:'#7a5c90', wallLine:'#46325a', accent:'#e78fb4' },
+  map:[
+    '####################',
+    '#X.....#...GG.#....#',
+    '#......#...GG.#....#',
+    '#.B..P.#...GG.#....#',
+    '#......#...GG.#....#',
+    '#......#...GG.#....#',
+    '#.C....L...GG.V...D#',
+    '#......#...GG.#....#',
+    '#......#...GG.#....#',
+    '#.B..P.#...GG.#..C.#',
+    '#......#...GG.#....#',
+    '#......#...GG.#....#',
+    '#...C..#...GG.#....#',
+    '#......#...GG.#....#',
+    '####################'
+  ],
+  clues:[
+    {x:2, y:6,  text:'线索① 两块<b>石板</b>要<b>同时</b>被压住，中间的栅栏才会打开。木箱很沉，只有<b>小金</b>推得动。'},
+    {x:17,y:9,  text:'线索② 门后面写着："三个人的重量，才够推开一扇门。"'},
+    {x:4, y:12, text:'线索③ 裂缝和通风口都还在：<b>小优</b>过裂缝，<b>屎哥</b>钻管道。'}
+  ],
+  enemies:[
+    {y:5,   x1:2, x2:5, speed:1.3},
+    {x:9,   y1:2, y2:12, speed:1.7},
+    {y:3.5, x1:15, x2:18, speed:1.45}
+  ],
+  intro:{
+    body:'钟楼顶上的房间空荡荡的，只有两块石地板、两只木箱，和一扇雕刻成心形的门。',
+    tips:[
+      '把两只木箱推到两块石板上，栅栏才会打开',
+      '推错了就按右上角「重来」重置本关',
+      '幽灵还在巡逻，穿过中间那两条裂缝时要小心'
+    ]
+  },
+  outro:{
+    body:'心形门开了。门后是一间小小的暖房，三只小家伙的垫子还在地上，窗外就是 2024 年 12 月 19 日那天的雪。',
+    tips:['密码 2024 12 19，就是他们相遇的那一天。']
+  }
+}
+];
+
+/* ---------------- 状态 ---------------- */
+const S = {
+  li:0, pal:null, tiles:[], boxes:[], clues:[], enemies:[], plates:[],
+  door:null, chest:null, sw:null, start:{x:1,y:1},
+  player:{x:1,y:1,dir:1,mv:null},
+  active:0, got:0, total:0, gateOpen:false,
+  mode:'title', cut:null, hearts:[], t:0,
+  invul:0, shake:0, blink:0
+};
+
+/* ---------------- 工具 ---------------- */
+const el = id => document.getElementById(id);
+function tileAt(x,y){
+  if(x<0||y<0||x>=COLS||y>=ROWS) return '#';
+  return S.tiles[y][x];
+}
+function boxAt(x,y){ return S.boxes.find(b=>b.x===x && b.y===y); }
+function playerCenter(){ const p=S.player; return {x:p.x+0.5, y:p.y+0.5}; }
+
+let AC = null;
+function sfx(freq, dur, type, vol){
+  try{
+    if(!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if(AC.state === 'suspended') AC.resume();
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || 'square';
+    o.frequency.value = freq;
+    g.gain.value = vol === undefined ? 0.05 : vol;
+    o.connect(g); g.connect(AC.destination);
+    const now = AC.currentTime;
+    g.gain.setValueAtTime(g.gain.value, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    o.start(now); o.stop(now + dur + 0.03);
+  }catch(e){}
+}
+
+/* ---------------- 提示条 ---------------- */
+let toastT = null;
+function toast(msg, dur, cls){
+  const node = el('toast');
+  node.innerHTML = msg;
+  node.className = 'show' + (cls ? ' ' + cls : '');
+  clearTimeout(toastT);
+  toastT = setTimeout(()=>{ node.className = cls ? cls : ''; }, dur || 2200);
+}
+
+/* ---------------- 弹窗 ---------------- */
+function showModal(opt){
+  el('mBadge').textContent = opt.badge || '';
+  el('mBadge').style.display = opt.badge ? 'inline-block' : 'none';
+  el('mTitle').innerHTML = opt.title || '';
+  el('mBody').innerHTML = opt.html || '';
+  const acts = el('mActions');
+  acts.innerHTML = '';
+  (opt.actions || []).forEach(a=>{
+    const b = document.createElement('button');
+    b.textContent = a.label;
+    if(a.ghost) b.className = 'ghost';
+    b.onclick = ()=>{ sfx(720,.06,'square'); a.onClick(); };
+    acts.appendChild(b);
+  });
+  el('modal').classList.remove('hidden');
+}
+function hideModal(){ introCast.run = false; el('modal').classList.add('hidden'); }
+
+/* ---------------- HUD ---------------- */
+function updateHUD(){
+  el('lvName').textContent = '第 ' + (S.li+1) + ' 关';
+  el('clueInfo').textContent = '线索 ' + S.got + '/' + S.total;
+  const chips = el('chips');
+  chips.innerHTML = '';
+  CHARS.forEach((c,i)=>{
+    const d = document.createElement('div');
+    d.className = 'chip' + (i===S.active ? ' on' : '');
+    d.innerHTML = '<i class="dot" style="background:' + c.ui + '"></i><span>' + c.name + '</span>';
+    d.onclick = ()=> switchChar(i);
+    chips.appendChild(d);
+  });
+  el('switchName').textContent = CHARS[(S.active+1)%3].name;
+}
+
+/* ---------------- 关卡加载 ---------------- */
+function loadLevel(i, showIntro){
+  const L = LEVELS[i];
+  S.li = i; S.pal = L.pal;
+  S.tiles = []; S.boxes = []; S.clues = []; S.plates = [];
+  S.enemies = []; S.door = null; S.chest = null; S.sw = null;
+  S.gateOpen = false; S.got = 0; S.total = 0;
+  S.hearts = []; S.cut = null; S.invul = 0; S.shake = 0;
+  let idx = 0;
+
+  for(let y=0; y<ROWS; y++){
+    const row = [];
+    for(let x=0; x<COLS; x++){
+      let ch = L.map[y][x];
+      if(ch === 'X'){ S.start = {x:x, y:y}; ch = '.'; }
+      if(ch === 'B'){ S.boxes.push({x:x, y:y}); ch = '.'; }
+      if(ch === 'P'){ S.plates.push({x:x, y:y, on:false}); }
+      if(ch === 'C'){
+        idx++;
+        const info = (L.clues||[]).find(c=>c.x===x && c.y===y);
+        S.clues.push({x:x, y:y, taken:false, text: info ? info.text : '线索'});
+        S.total++;
+        ch = '.';
+      }
+      if(ch === 'T'){ S.chest = {x:x, y:y}; }
+      if(ch === 'D'){ S.door = {x:x, y:y, open:false}; }
+      if(ch === 'S'){ S.sw = {x:x, y:y, on:false}; }
+      row.push(ch);
+    }
+    S.tiles.push(row);
+  }
+
+  S.enemies = (L.enemies||[]).map(e=>{
+    const vert = (e.x1 === undefined);
+    return vert
+      ? {v:true, x:e.x, y:e.y1, a:e.y1, b:e.y2, speed:e.speed, dir:1}
+      : {v:false, y:e.y, x:e.x1, a:e.x1, b:e.x2, speed:e.speed, dir:1};
+  });
+
+  S.player = {x:S.start.x, y:S.start.y, dir:1, mv:null};
+  S.active = 0;
+  S.mode = 'play';
+  updateHUD();
+  if(showIntro !== false) showIntroModal();
+}
+
+function showIntroModal(){
+  const L = LEVELS[S.li];
+  const html = '<p>' + L.intro.body + '</p><ul class="tips">' +
+    L.intro.tips.map(t=>'<li>' + t + '</li>').join('') + '</ul>';
+  S.mode = 'modal';
+  showModal({
+    badge: L.badge + ' · 开始前',
+    title: L.name,
+    html: html,
+    actions: [{label:'出发', onClick:()=>{ hideModal(); S.mode = 'play'; }}]
+  });
+}
+
+/* ---------------- 角色切换 ---------------- */
+function switchChar(i){
+  if(S.mode !== 'play') return;
+  if(i === S.active) return;
+  S.active = i;
+  sfx(560, .05, 'triangle');
+  spawnHearts(S.player.x*TILE + 10, S.player.y*TILE + 4, 4, '#cfe8ff');
+  updateHUD();
+}
+function cycleChar(){ switchChar((S.active + 1) % 3); }
+
+/* ---------------- 移动 ---------------- */
+function startMove(nx, ny){
+  const p = S.player;
+  p.mv = {fx:p.x, fy:p.y, tx:nx, ty:ny, t:0, dur:0.115};
+  p.x = nx; p.y = ny;
+}
+function bump(){
+  S.shake = 0.18;
+  sfx(150, .06, 'sawtooth', 0.04);
+}
+function tryMove(dx, dy){
+  if(S.mode !== 'play') return;
+  const p = S.player, ch = CHARS[S.active];
+  if(p.mv) return;
+  if(dx) p.dir = dx > 0 ? 1 : -1;
+
+  const nx = p.x + dx, ny = p.y + dy;
+
+  // 推箱子
+  const box = boxAt(nx, ny);
+  if(box){
+    if(ch.id !== 'jin'){ toast(CHARS[S.active].name + '推不动木箱，换成<b>小金</b>试试'); bump(); return; }
+    const tx = nx + dx, ty = ny + dy, tt = tileAt(tx, ty);
+    const ok = (tt === '.' || tt === 'P' || tt === 'S') && !boxAt(tx, ty);
+    if(!ok){ bump(); toast('木箱被挡住了，推不过去'); return; }
+    box.x = tx; box.y = ty;
+    sfx(200, .07, 'square', 0.045);
+    checkPlates();
+  }
+
+  const t = tileAt(nx, ny);
+  if(t === '#'){ bump(); return; }
+  if(t === 'L' && !S.gateOpen){ bump(); toast('栅栏锁着，得先让石板 / 机关起作用'); return; }
+  if(t === 'D'){ onDoor(); return; }
+  if(t === 'G' && ch.id !== 'you'){ toast('地上一道深裂缝，只有轻盈的<b>小优</b>踩得过去'); bump(); return; }
+  if(t === 'V' && ch.id !== 'shi'){ toast('通风管太窄了，只有<b>屎哥</b>钻得过去'); bump(); return; }
+
+  startMove(nx, ny);
+  sfx(S.t*1000 % 2 > 1 ? 330 : 300, .03, 'triangle', 0.025);
+}
+
+function onArrive(){
+  const p = S.player;
+  // 线索
+  const c = S.clues.find(c=>!c.taken && c.x===p.x && c.y===p.y);
+  if(c){ c.taken = true; S.got++; updateHUD(); startKiss(c); return; }
+  // 机关
+  if(S.sw && S.sw.x===p.x && S.sw.y===p.y && !S.sw.on){
+    S.sw.on = true; S.gateOpen = true;
+    sfx(880, .12, 'square'); setTimeout(()=>sfx(1180, .14, 'square'), 110);
+    toast('机关"咔哒"一声亮了，出口的栅栏打开了');
+    return;
+  }
+  // 宝箱
+  if(S.chest && S.chest.x===p.x && S.chest.y===p.y){ completeLevel(); }
+}
+
+function checkPlates(){
+  if(!S.plates.length) return;
+  S.plates.forEach(p=>{ p.on = S.boxes.some(b=>b.x===p.x && b.y===p.y); });
+  const all = S.plates.every(p=>p.on);
+  if(all && !S.gateOpen){
+    S.gateOpen = true;
+    sfx(760, .12, 'square'); setTimeout(()=>sfx(1020, .16, 'square'), 120);
+    toast('石板被压住了，中间的铁栅栏打开了！');
+  }else if(!all && S.gateOpen && !S.sw){
+    S.gateOpen = false;
+  }
+}
+
+/* ---------------- 门 ---------------- */
+function onDoor(){
+  if(S.li === 0){
+    if(S.door && S.door.open){ completeLevel(); return; }
+    openKeypad();
+  }else if(S.li === 2){
+    completeLevel();
+  }
+}
+
+/* ---------------- 密码键盘 ---------------- */
+let codeBuf = '';
+function openKeypad(){
+  S.mode = 'modal';
+  codeBuf = '';
+  const boxes = Array.from({length:8}, ()=>'<span></span>').join('');
+  const keys = [1,2,3,4,5,6,7,8,9].map(n=>'<button data-k="' + n + '">' + n + '</button>').join('');
+  showModal({
+    badge:'第 1 关 · 密码锁',
+    title:'木门上的八位密码',
+    html:
+      '<div id="codeShow">' + boxes + '</div>' +
+      '<p style="text-align:center;color:#a996bd;font-size:12.5px;margin-bottom:12px">' +
+        '还记得三条线索吗？把 8 位数字按顺序填进去。' +
+      '</p>' +
+      '<div id="keys">' + keys +
+        '<button class="wide" data-k="del">删除</button><button data-k="0">0</button>' +
+        '<button class="wide" data-k="ok">确认</button>' +
+      '</div>',
+    actions:[{label:'先去找线索', ghost:true, onClick:()=>{ hideModal(); S.mode='play'; }}]
+  });
+
+  const paint = ()=>{
+    const spans = el('codeShow').children;
+    for(let i=0;i<8;i++) spans[i].textContent = codeBuf[i] || '';
+    const filled = codeBuf.length;
+    for(let i=0;i<8;i++) spans[i].className = i < filled ? 'filled' : '';
+  };
+  el('keys').addEventListener('click', ev=>{
+    const btn = ev.target.closest('button');
+    if(!btn) return;
+    const k = btn.dataset.k;
+    if(k === 'del'){ codeBuf = codeBuf.slice(0,-1); sfx(300,.04,'square'); }
+    else if(k === 'ok'){
+      if(codeBuf === '20241219'){
+        sfx(880,.1,'square'); setTimeout(()=>sfx(1180,.12,'square'),110); setTimeout(()=>sfx(1480,.16,'square'),230);
+        S.door.open = true;
+        hideModal(); S.mode = 'play';
+        toast('咔哒——密码正确！木门开了', 2000, 'clue');
+      }else{
+        el('codeShow').classList.add('bad');
+        setTimeout(()=>el('codeShow').classList.remove('bad'), 400);
+        sfx(140,.18,'sawtooth',0.05);
+        codeBuf = ''; paint();
+        toast('密码不对。墙上还留着三条线索的痕迹');
+      }
+      return;
+    }
+    else if(codeBuf.length < 8){ codeBuf += k; sfx(620,.04,'square'); }
+    paint();
+  }, {once:false});
+}
+
+/* ---------------- 亲亲特效 ---------------- */
+function startKiss(clue){
+  S.mode = 'cut';
+  const partner = (S.active + 1) % 3;
+  S.cut = {t:0, dur:1.9, clue:clue, partner:partner, burst:0};
+  sfx(700,.08,'sine',0.06);
+  setTimeout(()=>sfx(920,.09,'sine',0.05), 110);
+}
+
+function spawnHearts(x, y, n, color){
+  for(let i=0;i<n;i++){
+    S.hearts.push({
+      x:x + (Math.random()*22-11),
+      y:y + (Math.random()*8-4),
+      vy:-16 - Math.random()*22,
+      vx:(Math.random()-0.5)*22,
+      life:0, max:0.9 + Math.random()*0.7,
+      size:1 + (Math.random()*2|0),
+      color: color || (Math.random() > .35 ? '#ff8fb6' : '#ffd0e2')
+    });
+  }
+}
+
+function updateHearts(dt){
+  for(let i=S.hearts.length-1;i>=0;i--){
+    const h = S.hearts[i];
+    h.life += dt;
+    h.x += h.vx*dt; h.y += h.vy*dt; h.vy += 14*dt;
+    if(h.y < 6) h.y = 6;
+    if(h.life > h.max) S.hearts.splice(i,1);
+  }
+}
+
+function drawHeart(x, y, s, color, alpha, g){
+  const C = g || ctx;
+  const pat = [
+    [0,1,1,0,1,0],
+    [1,1,1,1,1,1],
+    [0,1,1,1,1,0],
+    [0,0,1,1,0,0]
+  ];
+  C.globalAlpha = alpha === undefined ? 1 : alpha;
+  C.fillStyle = color;
+  for(let r=0;r<pat.length;r++)
+    for(let c=0;c<pat[r].length;c++)
+      if(pat[r][c]) C.fillRect(Math.round(x + c*s), Math.round(y + r*s), s, s);
+  C.globalAlpha = 1;
+}
+
+/* ---------------- 关卡完成 ---------------- */
+function completeLevel(){
+  S.mode = 'modal';
+  const L = LEVELS[S.li];
+  for(let i=0;i<3;i++) setTimeout(()=>spawnHearts(S.player.x*TILE+10, S.player.y*TILE, 6), i*180);
+  if(S.li < LEVELS.length - 1){
+    showModal({
+      badge: L.badge + ' · 通关',
+      title:'通关！' + L.name,
+      html:'<p>' + L.outro.body + '</p><ul class="tips">' +
+        L.outro.tips.map(t=>'<li>'+t+'</li>').join('') + '</ul>',
+      actions:[{label:'进入第 ' + (S.li+2) + ' 关', onClick:()=>{ hideModal(); loadLevel(S.li+1); }}]
+    });
+  }else{
+    startFinale();
+  }
+}
+
+/* ---------------- 通关庆祝动画 ---------------- */
+const fx = {run:false, parts:[], cv:null, cx:null, resize:null};
+
+function startFinale(){
+  S.mode = 'finale';
+  const fin = el('finale');
+  for(let i=0;i<3;i++) setTimeout(()=>spawnHearts(S.player.x*TILE+10, S.player.y*TILE, 6), i*180);
+  fin.classList.remove('hidden');
+  requestAnimationFrame(()=>fin.classList.add('on'));
+  setTimeout(()=>fin.classList.add('in'), 40);
+  [523,659,784,1046,1318,1568].forEach((f,i)=>setTimeout(()=>sfx(f,.18,'square',.05), i*120));
+  startFx();
+  setTimeout(startCast, 1400);
+  setTimeout(()=>{ [784,988,1318].forEach((f,i)=>setTimeout(()=>sfx(f,.13,'sine',.06), i*90)); }, 2700);
+  el('claimBtn').onclick = ()=>{
+    sfx(880,.1,'square'); setTimeout(()=>sfx(1174,.16,'square'), 110);
+    stopFx();
+    fin.classList.remove('on');
+    setTimeout(()=>{
+      fin.classList.add('hidden'); fin.classList.remove('in');
+      showEndingModal();
+    }, 380);
+  };
+}
+
+/* ---------------- 三只毛孩子捧着奖品走过来 ---------------- */
+const cast = {cx:null, t0:0, running:false, W:620, H:246};
+
+function startCast(){
+  const cv = el('cast');
+  const cx = cv.getContext('2d');
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.floor(cast.W*dpr);
+  cv.height = Math.floor(cast.H*dpr);
+  cast.cx = cx;
+  cx.setTransform(dpr,0,0,dpr,0,0);
+  cast.t0 = performance.now();
+  cast.running = true;
+  castLoop();
+}
+
+function drawHeldItem(cx, kind, t, k){
+  const bob = Math.sin(t*2.2 + k*1.6) * 0.7;
+  cx.save();
+  cx.translate(11, -13 + bob);
+  cx.scale(1.0, 1.0);
+  const R = (x,y,w,h,c)=>{ cx.fillStyle = c; cx.fillRect(x, y, w, h); };
+
+  if(kind === 'cash'){
+    // 一沓粉色钞票 + 金色封条
+    R(-6, 5, 13, 6, '#8d3a4a');
+    R(-6, 3, 13, 6, '#b8455a');
+    R(-5, 1, 13, 6, '#d9586c');
+    R(-4, 1, 11, 3, '#ef8090');
+    R(-4, 3, 9, 1, '#f9a9b4');
+    R(0, 0, 3, 12, '#ffd88a');
+    R(0, 3, 3, 1, '#c99a34');
+    R(0, 8, 3, 1, '#c99a34');
+    R(-5, 1, 1, 5, '#8d3a4a');
+  }else if(kind === 'medal'){
+    // 两周年成就勋章（绶带 + 金牌 + 星）
+    R(-4, -1, 3, 5, '#c8434f');
+    R(2, -1, 3, 5, '#e2727a');
+    R(-5, 3, 10, 2, '#7a5a10');
+    R(-4, 4, 9, 7, '#a8801f');
+    R(-3, 5, 7, 5, '#f5c542');
+    R(-3, 5, 7, 1, '#ffe89a');
+    R(-1, 6, 1, 3, '#8a6a1c');
+    R(0, 6, 1, 1, '#8a6a1c');
+    R(-2, 8, 1, 1, '#8a6a1c');
+    R(1, 8, 1, 1, '#8a6a1c');
+  }else{
+    // 红包 + 金牌
+    R(-5, -1, 10, 13, '#8d2b33');
+    R(-4, 0, 10, 12, '#d9515a');
+    R(-3, 0, 8, 3, '#e8707a');
+    R(0, 1, 4, 4, '#ffd88a');
+    R(1, 2, 2, 2, '#c0392f');
+    R(-2, 9, 7, 5, '#a8801f');
+    R(-1, 10, 5, 3, '#f5c542');
+    R(0, 11, 3, 1, '#fff0b8');
+  }
+  cx.restore();
+}
+
+function castLoop(){
+  if(!cast.running) return;
+  const cx = cast.cx, W = cast.W, H = cast.H;
+  const t = (performance.now() - cast.t0) / 1000;
+  cx.clearRect(0, 0, W, H);
+
+  const ground = H - 18;
+  const scale = 4.35;
+  const slots = [
+    {i:0, x:W*0.2,  item:'cash'},
+    {i:1, x:W*0.5,  item:'medal'},
+    {i:2, x:W*0.8,  item:'redpack'}
+  ];
+
+  slots.forEach((s, k)=>{
+    const delay = 0.15 + k * 0.18;
+    const p = Math.max(0, Math.min(1, (t - delay) / 0.7));
+    if(p <= 0) return;
+    const e = 1 - Math.pow(1 - p, 3);
+    const from = s.x < W/2 ? -140 : W + 140;
+    const x = from + (s.x - from) * e;
+    const walking = p < 1;
+    const hop = walking ? Math.abs(Math.sin(t*9 + k*2)) * 3.5
+                        : Math.abs(Math.sin(t*2.6 + k)) * 1.4;
+
+    // 脚下暖光
+    const pgd = cx.createRadialGradient(x, ground, 2, x, ground, 52);
+    pgd.addColorStop(0, 'rgba(255,214,140,.26)');
+    pgd.addColorStop(1, 'rgba(255,214,140,0)');
+    cx.fillStyle = pgd;
+    cx.beginPath();
+    cx.ellipse(x, ground, 52, 15, 0, 0, Math.PI*2);
+    cx.fill();
+
+    // 影子
+    cx.fillStyle = 'rgba(0,0,0,.28)';
+    cx.beginPath();
+    cx.ellipse(x, ground + 2, 26, 6, 0, 0, Math.PI*2);
+    cx.fill();
+
+    cx.save();
+    cx.translate(x, ground - hop);
+    cx.rotate(Math.sin(t*1.8 + k*1.3) * 0.028);
+    cx.scale(scale, scale);
+    drawCreature(CHARS[s.i], walking ? 'walk' : 'happy', t*1.5 + k*0.8, 1, cx);
+    drawHeldItem(cx, s.item, t, k);
+    cx.restore();
+  });
+
+  // 飘起来的小心心
+  for(let k=0;k<6;k++){
+    const life = (t*0.7 + k*0.5) % 1;
+    const hx = W*0.5 + Math.sin(t*1.3 + k*2) * (110 + k*12);
+    const hy = ground - 62 - life*72;
+    const a = Math.sin(Math.PI * life) * 0.85;
+    if(a > 0.02) drawHeart(hx, hy, 2, k % 2 ? '#ff9dc2' : '#ffd0e2', a, cx);
+  }
+
+  requestAnimationFrame(castLoop);
+}
+
+function newPart(burst){
+  const r = Math.random();
+  const type = r < 0.34 ? 'heart' : (r < 0.58 ? 'coin' : 'bit');
+  const palette = ['#ff9dc2','#ffd88a','#9ce0c0','#c9a0ff','#fff1cf'];
+  return {
+    type: type,
+    x: Math.random()*innerWidth,
+    y: burst ? (Math.random()*innerHeight*0.7 - innerHeight*0.25) : (-30 - Math.random()*80),
+    vx: (Math.random()-0.5)*70,
+    vy: burst ? (50 + Math.random()*120) : (50 + Math.random()*90),
+    s: type === 'heart' ? (2 + (Math.random()*2|0)) : (type === 'coin' ? 3 : (2 + (Math.random()*3|0))),
+    color: type === 'coin' ? '#f5c542' : palette[(Math.random()*palette.length)|0],
+    rot: Math.random()*6.283,
+    spinV: (Math.random()-0.5)*5
+  };
+}
+
+function drawPart(c, p){
+  c.save();
+  c.translate(p.x, p.y);
+  if(p.type === 'heart'){
+    // 心形不旋转，保持可爱
+    const s = p.s;
+    const pat = [[0,1,1,0,1,0],[1,1,1,1,1,1],[0,1,1,1,1,0],[0,0,1,1,0,0]];
+    c.fillStyle = p.color;
+    for(let r=0;r<4;r++) for(let k=0;k<6;k++) if(pat[r][k]) c.fillRect((k-3)*s, (r-2)*s, s, s);
+  }else if(p.type === 'coin'){
+    c.rotate(p.rot);
+    const s = p.s;
+    c.fillStyle = '#8a6a1c';
+    c.fillRect(-4*s, -4*s, 8*s, 8*s);
+    c.fillStyle = p.color;
+    c.fillRect(-3*s, -3*s, 6*s, 6*s);
+    c.fillStyle = '#fff3c4';
+    c.fillRect(-2*s, -2*s, 2*s, 2*s);
+  }else{
+    c.rotate(p.rot);
+    c.fillStyle = p.color;
+    c.fillRect(-p.s, -p.s*1.6, p.s*2, p.s*3.2);
+  }
+  c.restore();
+}
+
+function startFx(){
+  const cv = el('fx'), cx = cv.getContext('2d');
+  fx.cv = cv; fx.cx = cx; fx.parts = []; fx.run = true;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  fx.resize = ()=>{
+    cv.width = Math.floor(innerWidth*dpr);
+    cv.height = Math.floor(innerHeight*dpr);
+    cx.setTransform(dpr,0,0,dpr,0,0);
+  };
+  fx.resize();
+  window.addEventListener('resize', fx.resize);
+  for(let i=0;i<70;i++) fx.parts.push(newPart(true));
+  let last = 0;
+  const tick = (ts)=>{
+    if(!fx.run) return;
+    const dt = last ? Math.min(0.05, (ts-last)/1000) : 0.016;
+    last = ts;
+    cx.clearRect(0, 0, innerWidth, innerHeight);
+    if(fx.parts.length < 150 && Math.random() < 0.6) fx.parts.push(newPart(false));
+    for(let i=fx.parts.length-1;i>=0;i--){
+      const p = fx.parts[i];
+      p.vy += 170*dt;
+      p.x += p.vx*dt;
+      p.y += p.vy*dt;
+      p.rot += p.spinV*dt;
+      if(p.y > innerHeight + 40){ fx.parts.splice(i,1); continue; }
+      drawPart(cx, p);
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+function stopFx(){
+  fx.run = false;
+  cast.running = false;
+  if(fx.resize) window.removeEventListener('resize', fx.resize);
+  if(fx.cx) fx.cx.clearRect(0, 0, innerWidth, innerHeight);
+}
+
+function showEndingModal(){
+  S.mode = 'modal';
+  const L = LEVELS[2];
+  showModal({
+    badge:'全部通关',
+    title:'门后面是 2024 年 12 月 19 日',
+    html:
+      '<p>' + L.outro.body + '</p>' +
+      '<p>这就是木门上八位密码的来历 —— <b>20241219</b>，小金、小优和屎哥第一次见面的日子。</p>' +
+      '<p>两年后的今天，三只毛孩子把现金和「两周年成就」勋章推到你面前：<b>妈妈，两周年快乐。</b></p>' +
+      '<p style="color:#ffb3cf">小金：以后每年这天都要一起过。<br>小优：说好了哦。<br>屎哥：（抱着红包点头）</p>',
+    actions:[{label:'从第一关再玩一次', onClick:()=>{ hideModal(); loadLevel(0); }}]
+  });
+}
+
+/* ---------------- 开场：三只毛孩子立绘 ---------------- */
+const introCast = {cx:null, run:false, t0:0, W:520, H:152};
+
+function startIntroCast(){
+  const cv = el('introCast');
+  if(!cv) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.floor(introCast.W * dpr);
+  cv.height = Math.floor(introCast.H * dpr);
+  const cx = cv.getContext('2d');
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  introCast.cx = cx;
+  introCast.t0 = performance.now();
+  introCast.run = true;
+  introCastLoop();
+}
+
+function introCastLoop(){
+  if(!introCast.run) return;
+  const cx = introCast.cx;
+  const t = (performance.now() - introCast.t0) / 1000;
+  cx.clearRect(0, 0, introCast.W, introCast.H);
+
+  const ground = introCast.H - 12;
+  const scale = 4.6;
+  const slots = [
+    {i:0, x:introCast.W*0.18},
+    {i:1, x:introCast.W*0.5},
+    {i:2, x:introCast.W*0.82}
+  ];
+  slots.forEach((sl, k)=>{
+    const pg = cx.createRadialGradient(sl.x, ground, 2, sl.x, ground, 36);
+    pg.addColorStop(0, 'rgba(255,214,140,.22)');
+    pg.addColorStop(1, 'rgba(255,214,140,0)');
+    cx.fillStyle = pg;
+    cx.beginPath();
+    cx.ellipse(sl.x, ground, 38, 10, 0, 0, Math.PI*2);
+    cx.fill();
+
+    cx.fillStyle = 'rgba(0,0,0,.3)';
+    cx.beginPath();
+    cx.ellipse(sl.x, ground + 1, 16, 4, 0, 0, Math.PI*2);
+    cx.fill();
+
+    cx.save();
+    cx.translate(sl.x, ground - Math.abs(Math.sin(t*1.7 + k*1.2)) * 2.4);
+    cx.rotate(Math.sin(t*1.5 + k) * 0.02);
+    cx.scale(scale, scale);
+    drawCreature(CHARS[sl.i], 'happy', t*1.3 + k*0.9, 1, cx);
+    cx.restore();
+
+    // 头顶偶尔冒颗小心心
+    const life = (t*0.55 + k*0.33) % 1;
+    if(life < 0.8){
+      const a = Math.sin(Math.PI * (life/0.8)) * 0.9;
+      drawHeart(sl.x + Math.sin(t*2 + k)*6, ground - 62 - life*26, 1.5,
+        k % 2 ? '#ff9dc2' : '#ffe2ef', a, cx);
+    }
+  });
+
+  requestAnimationFrame(introCastLoop);
+}
+
+/* ---------------- 开场 ---------------- */
+function showTitle(){
+  S.mode = 'title';
+  el('lvName').textContent = '准备出发';
+  el('clueInfo').textContent = '';
+  el('chips').innerHTML = '';
+  showModal({
+    badge:'两周年特别版',
+    title:'毛孩子寻宝记',
+    html:
+      '<p style="color:#a996bd;letter-spacing:2px;margin-top:-4px">小金 · 小优 · 屎哥</p>' +
+      '<p>三只毛孩子翻出一间没人住的老木屋，屋里有一扇上锁的门，门上的密码和他们相遇的那一天有关。</p>' +
+      '<div class="intro-cast"><canvas id="introCast"></canvas></div>' +
+      '<div class="roles">' +
+        '<div><b>小金</b><span>蓝金渐层<br>推得动木箱</span></div>' +
+        '<div><b>小优</b><span>布偶猫<br>走得过裂缝</span></div>' +
+        '<div><b>屎哥</b><span>兔子<br>钻得过通风管</span></div>' +
+      '</div>' +
+      '<ul class="tips">' +
+        '<li>电脑：WASD / 方向键 移动，空格 互动，Q 换人</li>' +
+        '<li>手机：屏幕左下方向键，右下「换人 / 互动」</li>' +
+        '<li>一共 3 关，每关结束都有新的提示</li>' +
+      '</ul>',
+    actions:[{label:'开始冒险', onClick:()=>{ hideModal(); loadLevel(0); }}]
+  });
+  startIntroCast();
+}
+
+/* ---------------- 更新 ---------------- */
+function update(dt){
+  S.t += dt;
+  if(S.shake > 0) S.shake -= dt;
+  if(S.invul > 0) S.invul -= dt;
+  updateHearts(dt);
+
+  if(S.mode === 'cut' && S.cut){
+    const c = S.cut;
+    c.t += dt;
+    if(!c.burst && c.t > 0.35){
+      c.burst = 1;
+      const px = S.player.x*TILE + 10, py = S.player.y*TILE + 2;
+      spawnHearts(px, py, 7);
+    }
+    if(c.t > 0.9 && Math.random() < 0.25){
+      spawnHearts(S.player.x*TILE + 10, S.player.y*TILE + 2, 1);
+    }
+    if(c.t >= c.dur){
+      const clue = c.clue;
+      const mini = c.mini;
+      S.cut = null;
+      S.mode = 'play';
+      if(mini){ toast(clue.text, 1500); }
+      else{ toast('<b>获得线索</b>　' + clue.text, 4600, 'clue'); }
+    }
+  }
+
+  if(S.mode === 'play'){
+    const p = S.player;
+    if(p.mv){
+      p.mv.t += dt;
+      if(p.mv.t >= p.mv.dur){ p.mv = null; onArrive(); }
+    }
+    // 幽灵
+    for(const e of S.enemies){
+      if(e.v){
+        e.y += e.dir * e.speed * dt;
+        if(e.y < e.a){ e.y = e.a; e.dir = 1; }
+        if(e.y > e.b){ e.y = e.b; e.dir = -1; }
+        e.x = e.x; // 固定
+      }else{
+        e.x += e.dir * e.speed * dt;
+        if(e.x < e.a){ e.x = e.a; e.dir = 1; }
+        if(e.x > e.b){ e.x = e.b; e.dir = -1; }
+      }
+    }
+    // 碰撞
+    if(S.invul <= 0){
+      const pc = playerCenter();
+      for(const e of S.enemies){
+        const dx = pc.x - (e.x + 0.5), dy = pc.y - (e.y + 0.5);
+        if(Math.abs(dx) < 0.62 && Math.abs(dy) < 0.62){
+          caught();
+          break;
+        }
+      }
+    }
+  }
+}
+
+function caught(){
+  S.invul = 1.8;
+  S.shake = 0.35;
+  S.player.x = S.start.x; S.player.y = S.start.y;
+  S.player.mv = null;
+  sfx(120, .22, 'sawtooth', 0.05);
+  toast('被幽灵摸到啦～ 回到起点（线索已保留）');
+}
+
+/* ---------------- 绘制：场景 ---------------- */
+function drawTile(x, y, ch){
+  const P = S.pal;
+  const px = x*TILE, py = y*TILE;
+  const h = ((x*374761393) ^ (y*668265263)) >>> 0;
+
+  switch(ch){
+    case '#': {
+      ctx.fillStyle = P.wall; ctx.fillRect(px, py, TILE, TILE);
+      ctx.fillStyle = P.wallLine;
+      ctx.fillRect(px, py + 10, TILE, 1);
+      const off = (y % 2) ? 0 : 10;
+      ctx.fillRect(px + off, py + 3, 1, 7);
+      ctx.fillRect(px + ((off + 10) % 20), py + 11, 1, 9);
+      const below = tileAt(x, y+1);
+      if(below !== '#' && below !== 'G'){
+        // 墙面 / 踢脚线
+        ctx.fillStyle = P.wallTop; ctx.fillRect(px, py + 12, TILE, 8);
+        ctx.fillStyle = 'rgba(255,255,255,.10)'; ctx.fillRect(px, py + 12, TILE, 2);
+        ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(px, py + 18, TILE, 2);
+        if(y >= 2 && h % 6 === 0){
+          // 挂画
+          ctx.fillStyle = '#2c2018'; ctx.fillRect(px + 4, py, 12, 11);
+          ctx.fillStyle = h % 2 === 0 ? '#8fb9d4' : '#dcb87c';
+          ctx.fillRect(px + 5, py + 1, 10, 9);
+          ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(px + 5, py + 6, 10, 1);
+          ctx.fillStyle = 'rgba(255,255,255,.30)'; ctx.fillRect(px + 6, py + 2, 4, 1);
+        }else if(y >= 2 && h % 9 === 0){
+          // 壁灯
+          ctx.fillStyle = '#2c2018'; ctx.fillRect(px + 9, py - 1, 2, 6);
+          ctx.fillStyle = '#ffd88a'; ctx.fillRect(px + 7, py + 5, 6, 5);
+          ctx.fillStyle = 'rgba(255,216,138,.14)'; ctx.fillRect(px + 4, py + 10, 12, 8);
+        }
+      }
+      break;
+    }
+    case 'G': {
+      ctx.fillStyle = '#08060d'; ctx.fillRect(px, py, TILE, TILE);
+      ctx.fillStyle = '#100b18'; ctx.fillRect(px + 1, py + 2, TILE - 2, TILE - 3);
+      ctx.fillStyle = '#181026'; ctx.fillRect(px + 4, py + 6, TILE - 8, TILE - 12);
+      const upG = tileAt(x, y-1) === 'G';
+      if(!upG){ ctx.fillStyle = '#000000'; ctx.fillRect(px, py, TILE, 2); }
+      if(tileAt(x, y+1) !== 'G'){ ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(px, py + TILE - 3, TILE, 3); }
+      ctx.fillStyle = 'rgba(120,100,150,.16)';
+      if(tileAt(x-1, y) !== 'G') ctx.fillRect(px, py, 1, TILE);
+      if(tileAt(x+1, y) !== 'G') ctx.fillRect(px + TILE - 1, py, 1, TILE);
+      break;
+    }
+    case 'V': {
+      // 通风管
+      ctx.fillStyle = P.f1; ctx.fillRect(px, py, TILE, TILE);
+      ctx.fillStyle = '#1b1524'; ctx.fillRect(px + 2, py + 3, 16, 14);
+      ctx.fillStyle = '#3b3345';
+      ctx.fillRect(px + 3, py + 4, 14, 1); ctx.fillRect(px + 3, py + 15, 14, 1);
+      ctx.fillStyle = '#57506a';
+      for(let i=0;i<3;i++) ctx.fillRect(px + 5 + i*4, py + 5, 2, 9);
+      break;
+    }
+    case 'P': {
+      ctx.fillStyle = P.f1; ctx.fillRect(px, py, TILE, TILE);
+      const p = S.plates.find(p=>p.x===x && p.y===y);
+      const on = p && p.on;
+      ctx.fillStyle = on ? '#f0c14b' : '#8d7f95';
+      ctx.fillRect(px + 3, py + 3, 14, 14);
+      ctx.fillStyle = on ? '#fff2b8' : '#a99cb1';
+      ctx.fillRect(px + 4, py + 4, 12, 1);
+      ctx.fillStyle = on ? '#c9942a' : '#6f6376';
+      ctx.fillRect(px + 6, py + 7, 8, 1); ctx.fillRect(px + 6, py + 11, 8, 1);
+      if(on) drawHeart(px + 7, py + 7, 1, '#fff7d6', 0.9);
+      break;
+    }
+    case 'L': {
+      ctx.fillStyle = P.f1; ctx.fillRect(px, py, TILE, TILE);
+      if(S.gateOpen){
+        ctx.fillStyle = '#3c3350';
+        ctx.fillRect(px + 1, py + 1, 2, TILE - 2);
+        ctx.fillRect(px + TILE - 3, py + 1, 2, TILE - 2);
+      }else{
+        ctx.fillStyle = '#3a3247'; ctx.fillRect(px, py, TILE, TILE);
+        ctx.fillStyle = '#6b5f80';
+        for(let i=0;i<4;i++) ctx.fillRect(px + 2 + i*5, py, 2, TILE);
+        ctx.fillStyle = '#8a7ba3'; ctx.fillRect(px, py + 2, TILE, 2); ctx.fillRect(px, py + 15, TILE, 2);
+      }
+      break;
+    }
+    case 'S': {
+      ctx.fillStyle = P.f1; ctx.fillRect(px, py, TILE, TILE);
+      const on = S.sw && S.sw.on;
+      ctx.fillStyle = on ? '#9ce8c0' : '#6f6376';
+      ctx.fillRect(px + 4, py + 4, 12, 12);
+      ctx.fillStyle = on ? '#e6fff2' : '#9a8ea3';
+      ctx.fillRect(px + 6, py + 6, 8, 8);
+      break;
+    }
+    case 'D': {
+      ctx.fillStyle = P.f1; ctx.fillRect(px, py, TILE, TILE);
+      break;
+    }
+    case 'T': {
+      ctx.fillStyle = P.f1; ctx.fillRect(px, py, TILE, TILE);
+      break;
+    }
+    default: {
+      ctx.fillStyle = ((x + y) % 2 === 0) ? P.f1 : P.f2;
+      ctx.fillRect(px, py, TILE, TILE);
+      if(P.style === 'wood'){
+        ctx.fillStyle = 'rgba(0,0,0,.07)'; ctx.fillRect(px, py, TILE, 1);
+        ctx.fillStyle = 'rgba(0,0,0,.05)'; ctx.fillRect(px, py + 10, TILE, 1);
+        if(h % 3 === 0){ ctx.fillStyle = P.dot; ctx.fillRect(px + 3 + (h % 12), py + 4 + (h % 5), 3, 1); }
+      }else if(P.style === 'stone'){
+        ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fillRect(px + 1, py + 1, TILE - 2, 1);
+        ctx.fillStyle = 'rgba(0,0,0,.22)';
+        ctx.fillRect(px, py + 9, TILE, 1); ctx.fillRect(px + 9, py, 1, TILE);
+        if(h % 5 === 0){ ctx.fillStyle = '#3d6a5c'; ctx.fillRect(px + 2 + (h%10), py + 13, 3, 2); }
+      }else{
+        ctx.fillStyle = 'rgba(255,255,255,.045)'; ctx.fillRect(px + 1, py + 1, TILE - 2, 1);
+        ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.fillRect(px, py + TILE - 1, TILE, 1);
+        if(h % 9 === 0) drawHeart(px + 7, py + 7, 1, 'rgba(231,143,180,.22)');
+      }
+    }
+  }
+}
+
+function drawBox(b){
+  const px = b.x*TILE, py = b.y*TILE;
+  ctx.fillStyle = '#7a4f2c'; ctx.fillRect(px + 2, py + 3, 16, 15);
+  ctx.fillStyle = '#a9713f'; ctx.fillRect(px + 3, py + 4, 14, 13);
+  ctx.fillStyle = '#c78c53'; ctx.fillRect(px + 4, py + 5, 12, 2);
+  ctx.fillStyle = '#6b4425';
+  ctx.fillRect(px + 9, py + 4, 2, 13);
+  ctx.fillRect(px + 3, py + 9, 14, 1);
+  ctx.fillStyle = '#4b2f19'; ctx.fillRect(px + 2, py + 17, 16, 1);
+}
+
+function drawClue(c){
+  const bob = Math.sin(S.t*3 + c.x*0.7) * 2;
+  const cx = c.x*TILE + 10, cy = c.y*TILE + 10 + bob;
+  ctx.globalAlpha = 0.16 + Math.sin(S.t*4)*0.05;
+  ctx.fillStyle = '#ffe08a';
+  ctx.fillRect(cx - 9, cy - 9, 18, 18);
+  ctx.globalAlpha = 1;
+
+  ctx.fillStyle = '#c9a874'; ctx.fillRect(cx - 6, cy - 5, 12, 1); ctx.fillRect(cx - 6, cy + 4, 12, 1);
+  ctx.fillStyle = '#f6e8c4'; ctx.fillRect(cx - 5, cy - 4, 10, 8);
+  ctx.fillStyle = '#a9885a';
+  ctx.fillRect(cx - 3, cy - 2, 6, 1); ctx.fillRect(cx - 3, cy, 6, 1); ctx.fillRect(cx - 3, cy + 2, 4, 1);
+  drawHeart(cx - 2, cy - 13 + Math.sin(S.t*5)*1.2, 1, '#ff9dc2', 0.9 + Math.sin(S.t*5)*0.1);
+}
+
+function drawGhost(e){
+  const px = Math.round((e.x) * TILE), py = Math.round((e.y) * TILE);
+  const wob = Math.sin(S.t*4 + e.x) * 1;
+  ctx.globalAlpha = 0.82;
+  ctx.fillStyle = '#dfe9f6';
+  ctx.fillRect(px + 3, py + 4 + wob, 14, 10);
+  ctx.fillRect(px + 4, py + 2 + wob, 12, 4);
+  ctx.fillRect(px + 2, py + 13 + wob, 16, 2);
+  // 波浪下摆
+  ctx.clearRect(px + 4, py + 15 + wob, 3, 2);
+  ctx.clearRect(px + 10, py + 15 + wob, 3, 2);
+  ctx.fillStyle = '#3a3550';
+  ctx.fillRect(px + 6, py + 7 + wob, 2, 3);
+  ctx.fillRect(px + 12, py + 7 + wob, 2, 3);
+  ctx.globalAlpha = 1;
+}
+
+function drawDoor(){
+  const d = S.door;
+  if(!d) return;
+  const px = d.x*TILE, py = d.y*TILE;
+  const open = d.open || S.li === 2;
+  // 门框
+  ctx.fillStyle = '#3b2a22';
+  ctx.fillRect(px - 2, py - 20, 24, 40);
+  ctx.fillStyle = open ? '#120d18' : '#7d5230';
+  ctx.fillRect(px + 1, py - 18, 18, 36);
+  if(!open){
+    ctx.fillStyle = '#9c6a3d';
+    ctx.fillRect(px + 2, py - 17, 16, 34);
+    ctx.fillStyle = '#7d5230';
+    ctx.fillRect(px + 9, py - 17, 2, 34);
+    ctx.fillStyle = '#5b3a22';
+    ctx.fillRect(px + 2, py - 4, 16, 2);
+    // 锁
+    ctx.fillStyle = '#e0b64b'; ctx.fillRect(px + 8, py - 1, 5, 5);
+    ctx.fillStyle = '#8d6a2c'; ctx.fillRect(px + 10, py, 1, 3);
+  }else{
+    ctx.fillStyle = 'rgba(255,214,140,.22)';
+    ctx.fillRect(px + 1, py - 18, 18, 36);
+  }
+  // 门楣
+  ctx.fillStyle = '#5b3a22';
+  ctx.fillRect(px - 3, py - 21, 26, 3);
+}
+
+function drawChest(){
+  const c = S.chest;
+  if(!c) return;
+  const px = c.x*TILE, py = c.y*TILE;
+  const bob = Math.sin(S.t*3)*1;
+  ctx.fillStyle = '#6b4425'; ctx.fillRect(px + 2, py + 6 + bob, 16, 12);
+  ctx.fillStyle = '#a06a35'; ctx.fillRect(px + 3, py + 7 + bob, 14, 10);
+  ctx.fillStyle = '#c98b4b'; ctx.fillRect(px + 3, py + 4 + bob, 14, 5);
+  ctx.fillStyle = '#6b4425'; ctx.fillRect(px + 3, py + 9 + bob, 14, 1);
+  ctx.fillStyle = '#f0c14b'; ctx.fillRect(px + 9, py + 8 + bob, 3, 4);
+  ctx.fillStyle = 'rgba(240,193,75,' + (0.35 + Math.sin(S.t*4)*0.2) + ')';
+  ctx.fillRect(px + 8, py + 7 + bob, 5, 6);
+}
+
+/* ---------------- 绘制：角色 ---------------- */
+function drawCreature(def, pose, t, alpha, g){
+  const C = g || ctx;
+  const R = (x,y,w,h,c)=>{ C.fillStyle = c; C.fillRect(x, y, w, h); };
+  const OL = '#241c2c';
+  const fur = def.fur, dark = def.dark, light = def.light, pink = def.pink, eye = def.eye;
+  const earFill = def.earFill || fur;
+  if(alpha !== undefined) C.globalAlpha = alpha;
+
+  const bounce = pose === 'walk' ? (Math.sin(t*15) > 0 ? -1 : 0)
+               : pose === 'happy' ? (Math.sin(t*9) > 0 ? -1 : 0)
+               : (Math.sin(t*2.2) > 0 ? 0 : -1);
+  C.translate(0, bounce);
+
+  const stampRows = (arr, color, grow)=>{
+    C.fillStyle = color;
+    for(const r of arr){
+      const w = r[1] + (grow || 0);
+      C.fillRect(-Math.floor(w/2), r[0], w, 1);
+    }
+  };
+  // 带描边的多层形状
+  const solid = (arr, fill)=>{
+    stampRows(arr, OL, 2);
+    stampRows([[arr[0][0]-1, arr[0][1]-1]].concat(arr).concat([[arr[arr.length-1][0]+1, arr[arr.length-1][1]-1]]), OL, 0);
+    stampRows(arr, fill, 0);
+  };
+
+  /* 尾巴 */
+  if(def.kind === 'cat'){
+    R(5, -7, 3, 3, OL);  R(7, -10, 3, 5, OL);  R(8, -14, 2, 5, OL);
+    R(5, -6, 2, 2, fur); R(7, -9, 2, 3, fur);  R(8, -13, 1, 4, fur);
+  }else{
+    R(3, -6, 5, 5, OL); R(3, -5, 4, 4, light); R(4, -4, 2, 2, '#ffffff');
+  }
+
+  /* 身体 */
+  const bodyRows = [[-9,9],[-8,11],[-7,11],[-6,11],[-5,11],[-4,11],[-3,10],[-2,9]];
+  solid(bodyRows, fur);
+  R(-3, -7, 6, 3, light);
+  // 前爪
+  R(-5, -2, 4, 2, OL); R(-5, -2, 3, 1, light);
+  R(1, -2, 4, 2, OL);  R(2, -2, 3, 1, light);
+
+  /* 耳朵 */
+  if(def.kind === 'cat'){
+    R(-7,-22,2,1,OL); R(-8,-21,4,1,OL); R(-8,-20,5,1,OL); R(-8,-19,5,1,OL);
+    R(-7,-21,2,1,earFill); R(-7,-20,3,1,earFill); R(-7,-19,3,1,earFill);
+    R(-7,-20,1,1,pink);
+    R(5,-22,2,1,OL); R(4,-21,4,1,OL); R(3,-20,5,1,OL); R(3,-19,5,1,OL);
+    R(5,-21,2,1,earFill); R(4,-20,3,1,earFill); R(4,-19,3,1,earFill);
+    R(6,-20,1,1,pink);
+  }else{
+    R(-6,-25,4,9,OL); R(-6,-24,3,8,earFill); R(-5,-23,1,6,pink);
+    R(2,-25,4,9,OL);  R(3,-24,3,8,earFill);  R(4,-23,1,6,pink);
+  }
+
+  /* 头 */
+  const headRows = [[-19,8],[-18,10],[-17,12],[-16,13],[-15,13],[-14,13],[-13,13],[-12,12],[-11,10],[-10,7]];
+  solid(headRows, fur);
+
+  /* 花色 */
+  if(def.mask === 'bluegold'){
+    stampRows([[-19,8],[-18,9],[-17,7]], dark);
+    R(-5, -9, 10, 1, dark);
+  }
+  if(def.mask === 'ragdoll'){
+    stampRows([[-19,8],[-18,10],[-17,10],[-16,8]], dark);
+    R(-6, -15, 2, 1, dark); R(4, -15, 2, 1, dark);
+  }
+  if(def.mask === 'rabbit'){
+    // 白脸白胸，头顶与耳根留灰褐
+    stampRows([[-15,9],[-14,11],[-13,11],[-12,10],[-11,8]], light);
+    R(-3, -9, 6, 2, light);
+    R(-8, -19, 1, 4, dark); R(7, -19, 1, 4, dark);
+  }
+
+  /* 眼睛 */
+  const eyeY = -16;
+  if(pose === 'kiss' || pose === 'happy'){
+    R(-6, eyeY + 1, 1, 1, OL); R(-5, eyeY, 1, 1, OL); R(-4, eyeY + 1, 1, 1, OL);
+    R(3, eyeY + 1, 1, 1, OL);  R(4, eyeY, 1, 1, OL);  R(5, eyeY + 1, 1, 1, OL);
+  }else{
+    R(-6, eyeY, 3, 3, eye); R(4, eyeY, 3, 3, eye);
+    R(-6, eyeY + 3, 3, 1, OL); R(4, eyeY + 3, 3, 1, OL);
+    R(-6, eyeY, 2, 1, '#f7f3ff'); R(4, eyeY, 2, 1, '#f7f3ff');
+    R(-5, eyeY + 2, 2, 1, '#20303a'); R(5, eyeY + 2, 2, 1, '#20303a');
+  }
+
+  /* 吻部 */
+  R(-3, -13, 6, 3, light);
+  R(-1, -13, 2, 1, def.nose);
+  R(-1, -12, 2, 1, '#8a6666');
+
+  if(pose === 'kiss'){
+    R(-1, -11, 1, 1, '#d9748f'); R(0, -11, 1, 1, '#d9748f');
+    R(-8, -14, 2, 1, 'rgba(255,150,180,.6)');
+    R(6, -14, 2, 1, 'rgba(255,150,180,.6)');
+  }
+  if(pose === 'happy'){
+    R(-8, -13, 2, 1, 'rgba(255,150,180,.45)');
+    R(6, -13, 2, 1, 'rgba(255,150,180,.45)');
+  }
+
+  C.globalAlpha = 1;
+}
+
+function drawPetAt(tx, ty, charIndex, opts){
+  const def = CHARS[charIndex];
+  const o = opts || {};
+  const px = tx*TILE + TILE/2;
+  const py = ty*TILE + TILE - 1;
+  ctx.save();
+  ctx.translate(Math.round(px + (o.ox || 0)), Math.round(py + (o.oy || 0)));
+  if((o.facing || 1) < 0) ctx.scale(-1, 1);
+  if(o.alpha !== undefined) ctx.globalAlpha = o.alpha;
+  // 影子
+  ctx.fillStyle = 'rgba(0,0,0,.28)';
+  ctx.fillRect(-6, -1, 12, 2);
+  drawCreature(def, o.pose || 'idle', o.t || S.t, o.alpha);
+  ctx.restore();
+}
+
+function playerRenderPos(){
+  const p = S.player;
+  if(!p.mv) return {x:p.x, y:p.y};
+  const k = Math.min(1, p.mv.t / p.mv.dur);
+  const e = k < 0.5 ? 2*k*k : 1 - Math.pow(-2*k + 2, 2)/2;
+  return {x: p.mv.fx + (p.mv.tx - p.mv.fx)*e, y: p.mv.fy + (p.mv.ty - p.mv.fy)*e};
+}
+
+/* ---------------- 渲染 ---------------- */
+function render(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0, 0, 400, 300);
+  ctx.fillStyle = '#0d0a13';
+  ctx.fillRect(0, 0, 400, 300);
+
+  if(!S.tiles.length) return;
+
+  ctx.save();
+  if(S.shake > 0) ctx.translate((Math.random()-0.5)*3, (Math.random()-0.5)*3);
+
+  // 地板与墙
+  for(let y=0;y<ROWS;y++)
+    for(let x=0;x<COLS;x++)
+      drawTile(x, y, S.tiles[y][x]);
+
+  // 宝箱 / 门
+  drawChest();
+  drawDoor();
+
+  // 线索
+  for(const c of S.clues) if(!c.taken) drawClue(c);
+
+  // 木箱
+  for(const b of S.boxes) drawBox(b);
+
+  // 幽灵
+  for(const e of S.enemies) drawGhost(e);
+
+  // 角色
+  const rp = playerRenderPos();
+  const def = CHARS[S.active];
+  const p = S.player;
+  const walking = p.mv ? 'walk' : 'idle';
+
+  if(S.mode === 'cut' && S.cut){
+    const c = S.cut;
+    const dir = p.dir;
+    const blinkAlpha = 1;
+    // 主角
+    drawPetAt(rp.x, rp.y, S.active, {pose:'kiss', facing:dir, ox:-dir*3, oy:0, alpha:blinkAlpha});
+    // 回应的小伙伴
+    const partner = c.partner;
+    const offX = dir * 19;
+    drawPetAt(rp.x, rp.y, partner, {pose:'kiss', facing:-dir, ox:offX, oy:0, alpha:blinkAlpha});
+    // 中间的小爱心
+    const hx = rp.x*TILE + TILE/2 + offX/2 - 3;
+    const hy = rp.y*TILE - 6 + Math.sin(S.t*7)*2;
+    drawHeart(hx, hy, 1, '#ff9dc2', 0.95);
+  }else{
+    if(!(S.invul > 0 && Math.floor(S.t*12) % 2 === 0)){
+      drawPetAt(rp.x, rp.y, S.active, {pose:walking, facing:p.dir});
+    }
+  }
+
+  // 爱心粒子
+  for(const h of S.hearts){
+    const a = 1 - (h.life / h.max);
+    drawHeart(h.x - 3*h.size, h.y, h.size, h.color, Math.max(0, a));
+  }
+
+  ctx.restore();
+
+  // 位置提示交给顶部状态栏，画布保持干净
+}
+
+/* ---------------- 主循环 ---------------- */
+let lastTs = 0;
+function loop(ts){
+  if(!lastTs) lastTs = ts;
+  let dt = (ts - lastTs) / 1000;
+  lastTs = ts;
+  if(dt > 0.05) dt = 0.05;
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+/* ---------------- 输入 ---------------- */
+const KEYMAP = {
+  'w':[0,-1], 'a':[-1,0], 's':[0,1], 'd':[1,0],
+  'arrowup':[0,-1], 'arrowleft':[-1,0], 'arrowdown':[0,1], 'arrowright':[1,0]
+};
+window.addEventListener('keydown', e=>{
+  const k = e.key.toLowerCase();
+  if(KEYMAP[k]){
+    e.preventDefault();
+    const m = KEYMAP[k];
+    tryMove(m[0], m[1]);
+    return;
+  }
+  if(k === ' ' || k === 'enter'){
+    e.preventDefault();
+    if(S.mode === 'play') interact();
+    return;
+  }
+  if(k === 'q' || k === 'tab'){ e.preventDefault(); cycleChar(); return; }
+  if(k === '1' || k === '2' || k === '3'){ switchChar(parseInt(k,10)-1); return; }
+  if(k === 'r'){ if(S.mode === 'play') restartLevel(); return; }
+}, {passive:false});
+
+function interact(){
+  const p = S.player, ch = CHARS[S.active];
+  // 面朝的方向
+  const fx = p.dir, fy = 0;
+  // 优先检查脚下的门 / 身边的门
+  const around = [[p.x, p.y-1], [p.x, p.y+1], [p.x-1, p.y], [p.x+1, p.y]];
+  for(const [x,y] of around){
+    const t = tileAt(x,y);
+    if(t === 'D'){ onDoor(); return; }
+    const c = S.clues.find(c=>!c.taken && c.x===x && c.y===y);
+    if(c){ startMove(x, y); return; }
+  }
+  if(S.chest){
+    const d = Math.abs(S.chest.x - p.x) + Math.abs(S.chest.y - p.y);
+    if(d <= 1){ toast('宝箱要先走过去才打得开'); }
+  }
+  // 播放一个亲亲小动作（互动特效）
+  S.mode = 'cut';
+  S.cut = {t:0, dur:1.1, clue:{text:'亲了一口，心情 +1 ♥'}, partner:(S.active+1)%3, burst:0, mini:true};
+}
+
+function restartLevel(){
+  loadLevel(S.li, false);
+  toast('本关已重置');
+}
+
+/* ---------------- 触屏 ---------------- */
+const pad = el('pad');
+function syncPad(){
+  const need = window.matchMedia('(pointer: coarse)').matches
+    || ('ontouchstart' in window)
+    || window.innerWidth < 780;
+  pad.style.display = need ? 'flex' : 'none';
+  document.body.classList.toggle('touch', need);
+}
+syncPad();
+window.addEventListener('resize', syncPad);
+
+function bindPress(node, fn){
+  let fired = false;
+  node.addEventListener('pointerdown', ev=>{
+    ev.preventDefault();
+    fired = true;
+    fn();
+  });
+  node.addEventListener('click', ev=>{
+    ev.preventDefault();
+    if(!fired) fn();
+    fired = false;
+  });
+}
+
+document.querySelectorAll('#dpad button').forEach(btn=>{
+  bindPress(btn, ()=>{
+    const d = btn.dataset.dir.split(',').map(Number);
+    tryMove(d[0], d[1]);
+  });
+});
+bindPress(el('switchBtn'), cycleChar);
+bindPress(el('actBtn'), ()=>{ if(S.mode === 'play') interact(); });
+el('restartBtn').addEventListener('click', ()=>{ if(S.mode === 'play') restartLevel(); });
+
+// 阻止移动端上下拖动
+document.addEventListener('touchmove', e=>{
+  if(e.target.closest('#modal') || e.target.closest('#toast')) return;
+  e.preventDefault();
+}, {passive:false});
+
+/* ---------------- 自适应 ---------------- */
+function fit(){
+  const stage = el('stage');
+  const portrait = window.innerHeight > window.innerWidth;
+  const padH = pad.offsetHeight || 0;
+  const topH = el('topbar').offsetHeight || 0;
+  const availW = window.innerWidth - 22;
+  const availH = window.innerHeight - topH - padH - 34;
+  let s = Math.min(availW / 400, availH / 300);
+  if(!portrait){
+    const r = stage.getBoundingClientRect();
+    s = Math.min(s, (r.width - 10) / 400, (r.height - 6) / 300);
+  }
+  s = Math.max(0.3, s);
+  canvas.style.width = Math.floor(400*s) + 'px';
+  canvas.style.height = Math.floor(300*s) + 'px';
+  stage.style.height = portrait ? (Math.floor(300*s) + 8) + 'px' : '';
+}
+window.addEventListener('resize', fit);
+window.addEventListener('orientationchange', ()=>setTimeout(fit, 120));
+
+/* ---------------- 启动 ---------------- */
+S.tiles = [];
+fit();
+showTitle();
+requestAnimationFrame(loop);
+setTimeout(fit, 60);
+</script>
+</body>
+</html>
